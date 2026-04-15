@@ -1,0 +1,50 @@
+{
+  "expo": {
+    "name": "Nativo",
+    "slug": "nativo",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "scheme": "nativo",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/images/splash.png",
+      "resizeMode": "cover",
+      "backgroundColor": "#5570e8"
+    },
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "eu.nativo.app",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "To find providers near you",
+        "NSCameraUsageDescription": "To take photos for your profile and messages",
+        "NSPhotoLibraryUsageDescription": "To select photos for your profile and messages"
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/adaptive-icon.png",
+        "backgroundColor": "#6c8aff"
+      },
+      "package": "eu.nativo.app",
+      "permissions": [
+        "ACCESS_FINE_LOCATION",
+        "CAMERA",
+        "READ_EXTERNAL_STORAGE"
+      ]
+    },
+    "plugins": [
+      "expo-router",
+      "expo-notifications",
+      "expo-location",
+      "expo-image-picker",
+      "expo-secure-store",
+      "expo-asset",
+      "@react-native-community/datetimepicker"
+    ]
+  }
+}

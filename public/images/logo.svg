@@ -1,0 +1,14 @@
+<svg width="40" height="40" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="nativo-grad" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6c8aff"/>
+      <stop offset="100%" stop-color="#3b5de0"/>
+    </linearGradient>
+  </defs>
+  <!-- Rounded square background -->
+  <rect width="40" height="40" rx="12" fill="url(#nativo-grad)"/>
+  <!-- Letter N -->
+  <path d="M11 29V11.5h2.8l9.6 12.8V11.5h2.8V29h-2.8L13.8 16.2V29H11z" fill="white" opacity="0.95"/>
+  <!-- Small globe/dot accent -->
+  <circle cx="30.5" cy="11.5" r="3" fill="#4ade80" opacity="0.9"/>
+</svg>

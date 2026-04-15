@@ -1,0 +1,2072 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Nativo API",
+    "description": "REST API for Nativo -- a marketplace connecting Ukrainian service providers with clients in Germany. Built with Next.js 14 API routes and Supabase.\n\n## Authentication\nAll protected endpoints require a valid Supabase JWT token passed as a `Bearer` token in the `Authorization` header. Obtain a token via Supabase Auth (email/password, OAuth, etc.).\n\n## Rate Limiting\nEndpoints that create content (requests, responses, reviews, messages, reports) enforce rate limits. When exceeded, the API returns `429 Too Many Requests`.\n\n## Pagination\nList endpoints support `page` and `limit` query parameters and return a `pagination` object with `page`, `limit`, `total`, and `totalPages` fields.",
+    "version": "1.0.0",
+    "contact": {
+      "name": "Nativo Support",
+      "url": "https://nativo.eu"
+    }
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "Current environment"
+    }
+  ],
+  "tags": [
+    { "name": "Providers", "description": "Service provider profiles and listings" },
+    { "name": "Requests", "description": "Service requests from clients" },
+    { "name": "Responses", "description": "Provider responses to client requests" },
+    { "name": "Reviews", "description": "Reviews and ratings for providers" },
+    { "name": "Conversations", "description": "Messaging conversations between users" },
+    { "name": "Messages", "description": "Individual messages within conversations" },
+    { "name": "Bookings", "description": "Service booking management" },
+    { "name": "Favorites", "description": "User's favorite providers" },
+    { "name": "Notifications", "description": "User notifications" },
+    { "name": "Reports", "description": "Report abusive reviews" },
+    { "name": "Newsletter", "description": "Newsletter subscription" },
+    { "name": "Users", "description": "User profile and status" },
+    { "name": "Admin", "description": "Admin-only operations (requires is_admin flag)" }
+  ],
+  "components": {
+    "securitySchemes": {
+      "BearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Supabase JWT access token"
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": { "type": "string", "example": "Unauthorized" }
+        },
+        "required": ["error"]
+      },
+      "Success": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean", "example": true }
+        }
+      },
+      "Pagination": {
+        "type": "object",
+        "properties": {
+          "page": { "type": "integer", "example": 1 },
+          "limit": { "type": "integer", "example": 20 },
+          "total": { "type": "integer", "example": 42 },
+          "totalPages": { "type": "integer", "example": 3 }
+        }
+      },
+      "User": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "email": { "type": "string", "format": "email" },
+          "full_name": { "type": "string", "nullable": true },
+          "phone": { "type": "string", "nullable": true },
+          "avatar_url": { "type": "string", "nullable": true },
+          "city": { "type": "string", "nullable": true },
+          "country": { "type": "string", "default": "DE" },
+          "language": { "type": "string", "default": "uk" },
+          "is_provider": { "type": "boolean" },
+          "telegram_id": { "type": "integer", "nullable": true },
+          "telegram_username": { "type": "string", "nullable": true },
+          "notifications_email": { "type": "boolean" },
+          "notifications_push": { "type": "boolean" },
+          "notifications_telegram": { "type": "boolean" },
+          "last_seen": { "type": "string", "format": "date-time", "nullable": true },
+          "is_admin": { "type": "boolean" },
+          "created_at": { "type": "string", "format": "date-time" },
+          "updated_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "UserSummary": {
+        "type": "object",
+        "properties": {
+          "full_name": { "type": "string", "nullable": true },
+          "avatar_url": { "type": "string", "nullable": true },
+          "email": { "type": "string", "format": "email" }
+        }
+      },
+      "Category": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "slug": { "type": "string" },
+          "name_uk": { "type": "string" },
+          "name_ru": { "type": "string" },
+          "name_de": { "type": "string" },
+          "name_en": { "type": "string", "nullable": true },
+          "icon": { "type": "string", "nullable": true },
+          "parent_id": { "type": "integer", "nullable": true },
+          "sort_order": { "type": "integer" },
+          "is_active": { "type": "boolean" },
+          "created_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "CategorySummary": {
+        "type": "object",
+        "properties": {
+          "slug": { "type": "string" },
+          "name_uk": { "type": "string" }
+        }
+      },
+      "Provider": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "user_id": { "type": "string", "format": "uuid" },
+          "category_id": { "type": "integer" },
+          "title": { "type": "string" },
+          "description": { "type": "string", "nullable": true },
+          "city": { "type": "string" },
+          "service_areas": { "type": "array", "items": { "type": "string" }, "nullable": true },
+          "price_from": { "type": "number", "nullable": true },
+          "price_to": { "type": "number", "nullable": true },
+          "price_unit": { "type": "string", "example": "hour" },
+          "portfolio_urls": { "type": "array", "items": { "type": "string" }, "nullable": true },
+          "is_verified": { "type": "boolean" },
+          "is_active": { "type": "boolean" },
+          "has_gewerbe": { "type": "boolean" },
+          "has_transport": { "type": "boolean" },
+          "can_invoice": { "type": "boolean" },
+          "rating": { "type": "number", "example": 4.5 },
+          "reviews_count": { "type": "integer" },
+          "views_count": { "type": "integer" },
+          "response_time_hours": { "type": "number", "nullable": true },
+          "verification_status": {
+            "type": "string",
+            "enum": ["none", "pending", "approved", "rejected"],
+            "nullable": true
+          },
+          "latitude": { "type": "number", "nullable": true },
+          "longitude": { "type": "number", "nullable": true },
+          "accepts_bookings": { "type": "boolean" },
+          "working_hours": { "type": "object", "nullable": true },
+          "created_at": { "type": "string", "format": "date-time" },
+          "updated_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "ProviderWithRelations": {
+        "allOf": [
+          { "$ref": "#/components/schemas/Provider" },
+          {
+            "type": "object",
+            "properties": {
+              "users": { "$ref": "#/components/schemas/UserSummary" },
+              "categories": { "$ref": "#/components/schemas/CategorySummary" },
+              "distance_km": {
+                "type": "number",
+                "description": "Only present for geo-radius queries",
+                "nullable": true
+              }
+            }
+          }
+        ]
+      },
+      "ProviderWithCategory": {
+        "allOf": [
+          { "$ref": "#/components/schemas/Provider" },
+          {
+            "type": "object",
+            "properties": {
+              "category": {
+                "type": "object",
+                "properties": {
+                  "id": { "type": "integer" },
+                  "name_uk": { "type": "string" },
+                  "slug": { "type": "string" }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "Request": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "user_id": { "type": "string", "format": "uuid" },
+          "category_id": { "type": "integer" },
+          "title": { "type": "string" },
+          "description": { "type": "string" },
+          "city": { "type": "string" },
+          "address": { "type": "string", "nullable": true },
+          "budget_from": { "type": "number", "nullable": true },
+          "budget_to": { "type": "number", "nullable": true },
+          "deadline": { "type": "string", "format": "date-time", "nullable": true },
+          "images": { "type": "array", "items": { "type": "string" }, "nullable": true },
+          "status": {
+            "type": "string",
+            "enum": ["open", "in_progress", "completed", "cancelled"]
+          },
+          "is_urgent": { "type": "boolean" },
+          "responses_count": { "type": "integer" },
+          "views_count": { "type": "integer" },
+          "created_at": { "type": "string", "format": "date-time" },
+          "updated_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "RequestWithRelations": {
+        "allOf": [
+          { "$ref": "#/components/schemas/Request" },
+          {
+            "type": "object",
+            "properties": {
+              "user": {
+                "type": "object",
+                "properties": {
+                  "full_name": { "type": "string", "nullable": true },
+                  "avatar_url": { "type": "string", "nullable": true }
+                }
+              },
+              "category": {
+                "type": "object",
+                "properties": {
+                  "name_uk": { "type": "string" },
+                  "slug": { "type": "string" }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "Response": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "request_id": { "type": "string", "format": "uuid" },
+          "provider_id": { "type": "string", "format": "uuid" },
+          "message": { "type": "string" },
+          "price": { "type": "number", "nullable": true },
+          "estimated_time": { "type": "string", "nullable": true },
+          "is_accepted": { "type": "boolean" },
+          "created_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "ResponseWithProvider": {
+        "allOf": [
+          { "$ref": "#/components/schemas/Response" },
+          {
+            "type": "object",
+            "properties": {
+              "provider": {
+                "type": "object",
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "title": { "type": "string" },
+                  "rating": { "type": "number" },
+                  "reviews_count": { "type": "integer" },
+                  "is_verified": { "type": "boolean" },
+                  "user": {
+                    "type": "object",
+                    "properties": {
+                      "full_name": { "type": "string", "nullable": true },
+                      "avatar_url": { "type": "string", "nullable": true }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "Review": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "provider_id": { "type": "string", "format": "uuid" },
+          "user_id": { "type": "string", "format": "uuid" },
+          "request_id": { "type": "string", "format": "uuid", "nullable": true },
+          "rating": { "type": "integer", "minimum": 1, "maximum": 5 },
+          "comment": { "type": "string", "nullable": true },
+          "service_type": { "type": "string", "nullable": true },
+          "tags": { "type": "array", "items": { "type": "string" }, "nullable": true },
+          "images": { "type": "array", "items": { "type": "string" }, "nullable": true },
+          "is_verified": { "type": "boolean" },
+          "provider_response": { "type": "string", "nullable": true },
+          "provider_response_at": { "type": "string", "format": "date-time", "nullable": true },
+          "created_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "ReviewWithUser": {
+        "allOf": [
+          { "$ref": "#/components/schemas/Review" },
+          {
+            "type": "object",
+            "properties": {
+              "user": {
+                "type": "object",
+                "properties": {
+                  "full_name": { "type": "string", "nullable": true },
+                  "avatar_url": { "type": "string", "nullable": true }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "Conversation": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "participant_1": { "type": "string", "format": "uuid" },
+          "participant_2": { "type": "string", "format": "uuid" },
+          "last_message": { "type": "string", "nullable": true },
+          "last_message_at": { "type": "string", "format": "date-time", "nullable": true },
+          "unread_count_1": { "type": "integer" },
+          "unread_count_2": { "type": "integer" },
+          "created_at": { "type": "string", "format": "date-time" },
+          "request": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "id": { "type": "string", "format": "uuid" },
+              "title": { "type": "string" }
+            }
+          },
+          "other_user": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "format": "uuid" },
+              "full_name": { "type": "string", "nullable": true },
+              "avatar_url": { "type": "string", "nullable": true }
+            }
+          },
+          "unread_count": { "type": "integer", "description": "Unread count for current user" }
+        }
+      },
+      "Message": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "conversation_id": { "type": "string", "format": "uuid" },
+          "sender_id": { "type": "string", "format": "uuid" },
+          "content": { "type": "string" },
+          "image_url": { "type": "string", "nullable": true },
+          "images": { "type": "array", "items": { "type": "string" }, "nullable": true },
+          "is_read": { "type": "boolean" },
+          "reply_to_id": { "type": "string", "format": "uuid", "nullable": true },
+          "created_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "Booking": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "provider_id": { "type": "string", "format": "uuid" },
+          "user_id": { "type": "string", "format": "uuid" },
+          "booking_date": { "type": "string", "format": "date" },
+          "time_slot": { "type": "string", "nullable": true, "example": "10:00-12:00" },
+          "service_description": { "type": "string", "nullable": true },
+          "status": {
+            "type": "string",
+            "enum": ["pending", "confirmed", "cancelled", "completed"]
+          },
+          "notes": { "type": "string", "nullable": true },
+          "total_price": { "type": "number", "nullable": true },
+          "created_at": { "type": "string", "format": "date-time" },
+          "updated_at": { "type": "string", "format": "date-time" },
+          "confirmed_at": { "type": "string", "format": "date-time", "nullable": true },
+          "cancelled_at": { "type": "string", "format": "date-time", "nullable": true },
+          "cancelled_by": { "type": "string", "format": "uuid", "nullable": true },
+          "cancellation_reason": { "type": "string", "nullable": true },
+          "reminder_sent_at": { "type": "string", "format": "date-time", "nullable": true }
+        }
+      },
+      "Favorite": {
+        "type": "object",
+        "properties": {
+          "provider_id": { "type": "string", "format": "uuid" },
+          "created_at": { "type": "string", "format": "date-time" },
+          "provider": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "format": "uuid" },
+              "title": { "type": "string" },
+              "city": { "type": "string" },
+              "rating": { "type": "number" },
+              "reviews_count": { "type": "integer" },
+              "is_verified": { "type": "boolean" },
+              "price_from": { "type": "number", "nullable": true },
+              "price_to": { "type": "number", "nullable": true },
+              "price_unit": { "type": "string" },
+              "user": {
+                "type": "object",
+                "properties": {
+                  "full_name": { "type": "string", "nullable": true },
+                  "avatar_url": { "type": "string", "nullable": true }
+                }
+              },
+              "category": {
+                "type": "object",
+                "properties": {
+                  "name_uk": { "type": "string" },
+                  "slug": { "type": "string" }
+                }
+              }
+            }
+          }
+        }
+      },
+      "Notification": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "user_id": { "type": "string", "format": "uuid", "nullable": true },
+          "type": { "type": "string", "example": "new_message" },
+          "title": { "type": "string" },
+          "message": { "type": "string" },
+          "link": { "type": "string", "nullable": true },
+          "data": { "type": "object", "nullable": true },
+          "is_read": { "type": "boolean" },
+          "created_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "Report": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "reporter_id": { "type": "string", "format": "uuid" },
+          "review_id": { "type": "string", "format": "uuid" },
+          "reason": {
+            "type": "string",
+            "enum": ["spam", "inappropriate", "fake", "harassment", "personal_info", "other"]
+          },
+          "description": { "type": "string", "nullable": true },
+          "status": {
+            "type": "string",
+            "enum": ["pending", "reviewed", "resolved", "dismissed"]
+          },
+          "admin_notes": { "type": "string", "nullable": true },
+          "created_at": { "type": "string", "format": "date-time" },
+          "reviewed_at": { "type": "string", "format": "date-time", "nullable": true },
+          "resolved_at": { "type": "string", "format": "date-time", "nullable": true }
+        }
+      },
+      "Page": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "slug": { "type": "string" },
+          "title_uk": { "type": "string" },
+          "title_de": { "type": "string" },
+          "title_ru": { "type": "string" },
+          "title_en": { "type": "string" },
+          "content_uk": { "type": "string" },
+          "content_de": { "type": "string" },
+          "content_ru": { "type": "string" },
+          "content_en": { "type": "string" },
+          "is_published": { "type": "boolean" },
+          "updated_at": { "type": "string", "format": "date-time" },
+          "updated_by": { "type": "string", "format": "uuid", "nullable": true }
+        }
+      },
+      "EmailTemplate": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "name": { "type": "string" },
+          "subject_uk": { "type": "string" },
+          "subject_de": { "type": "string" },
+          "body_uk": { "type": "string" },
+          "body_de": { "type": "string" },
+          "variables": { "type": "array", "items": { "type": "string" } },
+          "created_at": { "type": "string", "format": "date-time" },
+          "updated_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "EmailLog": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "template_id": { "type": "string", "format": "uuid", "nullable": true },
+          "recipient_email": { "type": "string", "format": "email" },
+          "subject": { "type": "string" },
+          "status": { "type": "string", "example": "sent" },
+          "error": { "type": "string", "nullable": true },
+          "sent_at": { "type": "string", "format": "date-time" },
+          "sent_by": { "type": "string", "format": "uuid", "nullable": true }
+        }
+      }
+    },
+    "responses": {
+      "Unauthorized": {
+        "description": "Missing or invalid authentication token",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" },
+            "example": { "error": "Unauthorized" }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "Insufficient permissions",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" },
+            "example": { "error": "Forbidden" }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "Resource not found",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" },
+            "example": { "error": "Not found" }
+          }
+        }
+      },
+      "BadRequest": {
+        "description": "Validation error or invalid input",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" }
+          }
+        }
+      },
+      "TooManyRequests": {
+        "description": "Rate limit exceeded",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" },
+            "example": { "error": "Too many requests" }
+          }
+        }
+      },
+      "ServerError": {
+        "description": "Internal server error",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" }
+          }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/api/providers": {
+      "get": {
+        "tags": ["Providers"],
+        "summary": "List providers",
+        "description": "Retrieve a paginated list of active service providers with optional filters. Supports geo-radius search when lat/lng/radius are provided, text search across title and description, and filtering by category, city, or verification status.",
+        "parameters": [
+          { "name": "category", "in": "query", "schema": { "type": "string" }, "description": "Category slug to filter by" },
+          { "name": "city", "in": "query", "schema": { "type": "string" }, "description": "Exact city name to filter by" },
+          { "name": "search", "in": "query", "schema": { "type": "string" }, "description": "Free-text search in title and description (case-insensitive)" },
+          { "name": "verified", "in": "query", "schema": { "type": "string", "enum": ["true"] }, "description": "Set to 'true' to show only verified providers" },
+          { "name": "lat", "in": "query", "schema": { "type": "number" }, "description": "User latitude for geo-radius search (-90 to 90)" },
+          { "name": "lng", "in": "query", "schema": { "type": "number" }, "description": "User longitude for geo-radius search (-180 to 180)" },
+          { "name": "radius", "in": "query", "schema": { "type": "number", "default": 25, "minimum": 1, "maximum": 200 }, "description": "Search radius in km (requires lat and lng)" },
+          { "name": "page", "in": "query", "schema": { "type": "integer", "default": 1, "minimum": 1 }, "description": "Page number" },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 20, "minimum": 1, "maximum": 100 }, "description": "Items per page" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated list of providers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/ProviderWithRelations" }
+                    },
+                    "pagination": { "$ref": "#/components/schemas/Pagination" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/api/providers/me": {
+      "get": {
+        "tags": ["Providers"],
+        "summary": "Get current user's provider profile",
+        "description": "Retrieves the provider profile belonging to the authenticated user, including the linked category. Returns `null` if the user has no provider profile.",
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Provider profile (or null)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "provider": {
+                      "nullable": true,
+                      "allOf": [{ "$ref": "#/components/schemas/ProviderWithCategory" }]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      },
+      "put": {
+        "tags": ["Providers"],
+        "summary": "Create or update provider profile",
+        "description": "Creates a new provider profile for the authenticated user, or updates the existing one. On first creation the user's `is_provider` flag is set to `true`.",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["title", "city"],
+                "properties": {
+                  "title": { "type": "string", "description": "Service title / headline" },
+                  "description": { "type": "string", "nullable": true },
+                  "category_id": { "type": "integer", "nullable": true },
+                  "city": { "type": "string" },
+                  "service_areas": { "type": "array", "items": { "type": "string" } },
+                  "price_from": { "type": "number", "nullable": true },
+                  "price_to": { "type": "number", "nullable": true },
+                  "price_unit": { "type": "string", "default": "hour" },
+                  "has_gewerbe": { "type": "boolean" },
+                  "has_transport": { "type": "boolean" },
+                  "can_invoice": { "type": "boolean" },
+                  "portfolio_urls": { "type": "array", "items": { "type": "string" } }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Provider profile saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "provider": { "$ref": "#/components/schemas/Provider" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/api/requests": {
+      "get": {
+        "tags": ["Requests"],
+        "summary": "List service requests",
+        "description": "Retrieve a paginated list of service requests. By default only 'open' requests are returned. Results are sorted by urgency flag first, then by creation date descending.",
+        "parameters": [
+          { "name": "category", "in": "query", "schema": { "type": "string" }, "description": "Category slug to filter by" },
+          { "name": "city", "in": "query", "schema": { "type": "string" }, "description": "City name to filter by (case-insensitive partial match)" },
+          { "name": "status", "in": "query", "schema": { "type": "string", "enum": ["open", "in_progress", "completed", "cancelled"], "default": "open" }, "description": "Request status filter" },
+          { "name": "page", "in": "query", "schema": { "type": "integer", "default": 1 }, "description": "Page number" },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 10, "minimum": 1, "maximum": 100 }, "description": "Items per page" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated list of requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/RequestWithRelations" }
+                    },
+                    "pagination": { "$ref": "#/components/schemas/Pagination" }
+                  }
+                }
+              }
+            }
+          },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      },
+      "post": {
+        "tags": ["Requests"],
+        "summary": "Create a service request",
+        "description": "Create a new service request. Providers in the matching category and city will be notified. Rate-limited.",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["title", "description", "city"],
+                "properties": {
+                  "category_id": { "type": "integer", "nullable": true },
+                  "title": { "type": "string" },
+                  "description": { "type": "string" },
+                  "city": { "type": "string" },
+                  "address": { "type": "string", "nullable": true },
+                  "budget_from": { "type": "number", "nullable": true },
+                  "budget_to": { "type": "number", "nullable": true },
+                  "deadline": { "type": "string", "format": "date-time", "nullable": true },
+                  "images": { "type": "array", "items": { "type": "string" } }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Request created",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Request" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      },
+      "patch": {
+        "tags": ["Requests"],
+        "summary": "Update a service request",
+        "description": "Update an existing service request. Only the owner can edit, and only if the request is still 'open' with zero responses.",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["request_id"],
+                "properties": {
+                  "request_id": { "type": "string", "format": "uuid" },
+                  "title": { "type": "string" },
+                  "description": { "type": "string" },
+                  "city": { "type": "string" },
+                  "address": { "type": "string", "nullable": true },
+                  "budget_from": { "type": "number", "nullable": true },
+                  "budget_to": { "type": "number", "nullable": true },
+                  "deadline": { "type": "string", "format": "date-time", "nullable": true },
+                  "images": { "type": "array", "items": { "type": "string" } }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated request",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Request" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/api/requests/{id}/cancel": {
+      "post": {
+        "tags": ["Requests"],
+        "summary": "Cancel a request",
+        "description": "Cancel an open or in-progress request. Only the request owner can cancel. If the request was in progress, the accepted provider is notified.",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" }, "description": "Request ID" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Request cancelled",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Success" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/api/requests/{id}/complete": {
+      "post": {
+        "tags": ["Requests"],
+        "summary": "Complete a request",
+        "description": "Mark an in-progress request as completed. Only the request owner can complete. The accepted provider is notified.",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" }, "description": "Request ID" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Request completed",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Success" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/api/requests/{id}/republish": {
+      "post": {
+        "tags": ["Requests"],
+        "summary": "Republish a request",
+        "description": "Republish a cancelled or completed request by resetting its status to 'open', clearing previous responses, and notifying relevant providers.",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" }, "description": "Request ID" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Request republished",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "request": { "$ref": "#/components/schemas/Request" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/api/responses": {
+      "get": {
+        "tags": ["Responses"],
+        "summary": "List responses for a request",
+        "description": "Retrieve all provider responses for a specific request, including provider details. Requires authentication. The `request_id` must be a valid UUID.",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "request_id", "in": "query", "required": true, "schema": { "type": "string", "format": "uuid" }, "description": "Request ID (UUID)" }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of responses",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/ResponseWithProvider" }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      },
+      "post": {
+        "tags": ["Responses"],
+        "summary": "Create a response to a request",
+        "description": "Submit a provider's response/proposal to a service request. The authenticated user must have a provider profile. Duplicate responses to the same request are rejected. Rate-limited.",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["request_id", "message"],
+                "properties": {
+                  "request_id": { "type": "string", "format": "uuid" },
+                  "message": { "type": "string", "description": "Response message / proposal text" },
+                  "price": { "type": "number", "nullable": true, "description": "Proposed price" },
+                  "estimated_time": { "type": "string", "nullable": true, "description": "Estimated completion time" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Response created",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Response" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/api/responses/{id}/accept": {
+      "post": {
+        "tags": ["Responses"],
+        "summary": "Accept a response",
+        "description": "Accept a provider's response to your request. This changes the request status to 'in_progress', creates a conversation between client and provider, and notifies the provider.",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" }, "description": "Response ID" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response accepted, conversation started",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "conversation_id": { "type": "string", "format": "uuid" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/api/reviews": {
+      "get": {
+        "tags": ["Reviews"],
+        "summary": "List reviews for a provider",
+        "description": "Retrieve all reviews for a specific provider, including reviewer information. The `provider_id` must be a valid UUID. Results are ordered by creation date descending.",
+        "parameters": [
+          { "name": "provider_id", "in": "query", "required": true, "schema": { "type": "string", "format": "uuid" }, "description": "Provider ID (UUID)" }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of reviews",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/ReviewWithUser" }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      },
+      "post": {
+        "tags": ["Reviews"],
+        "summary": "Create a review",
+        "description": "Submit a review for a provider. Self-reviews are rejected. If a `request_id` is provided, duplicate reviews for the same provider+request are rejected. Rate-limited.",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["provider_id", "rating"],
+                "properties": {
+                  "provider_id": { "type": "string", "format": "uuid" },
+                  "request_id": { "type": "string", "format": "uuid", "nullable": true },
+                  "rating": { "type": "integer", "minimum": 1, "maximum": 5 },
+                  "comment": { "type": "string", "nullable": true },
+                  "tags": { "type": "array", "items": { "type": "string" } },
+                  "images": { "type": "array", "items": { "type": "string" } }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Review created",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Review" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      },
+      "put": {
+        "tags": ["Reviews"],
+        "summary": "Edit own review",
+        "description": "Edit a review you authored. Only allowed within 24 hours of creation and before the provider has responded.",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["review_id"],
+                "properties": {
+                  "review_id": { "type": "string", "format": "uuid" },
+                  "rating": { "type": "integer", "minimum": 1, "maximum": 5 },
+                  "comment": { "type": "string", "nullable": true },
+                  "tags": { "type": "array", "items": { "type": "string" } },
+                  "images": { "type": "array", "items": { "type": "string" } }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Review updated",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Review" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      },
+      "patch": {
+        "tags": ["Reviews"],
+        "summary": "Respond to a review (provider)",
+        "description": "Add a provider response to a review. Only the provider who received the review can respond, and only once. Maximum 1000 characters.",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["review_id", "response"],
+                "properties": {
+                  "review_id": { "type": "string", "format": "uuid" },
+                  "response": { "type": "string", "maxLength": 1000, "description": "Provider's response text" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Review with provider response added",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Review" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/api/conversations/start": {
+      "post": {
+        "tags": ["Conversations"],
+        "summary": "Start a conversation",
+        "description": "Start a new conversation with another user. You can identify the other user by `provider_id` (resolved to their user ID) or directly by `otherUserId`. If a conversation already exists between the two users, the existing conversation ID is returned.",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "provider_id": { "type": "string", "format": "uuid", "description": "Provider ID (resolved to user ID)" },
+                  "otherUserId": { "type": "string", "format": "uuid", "description": "Direct user ID of the other participant" },
+                  "request_id": { "type": "string", "format": "uuid", "nullable": true, "description": "Optional linked request ID" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Conversation ID (new or existing)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "conversationId": { "type": "string", "format": "uuid" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/api/conversations/list": {
+      "get": {
+        "tags": ["Conversations"],
+        "summary": "List user's conversations",
+        "description": "Retrieve all conversations for the authenticated user, sorted by last message time. Each conversation includes the other participant's info and unread count.",
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "List of conversations",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "conversations": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/Conversation" }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/api/conversations/{id}": {
+      "get": {
+        "tags": ["Conversations"],
+        "summary": "Get conversation with messages",
+        "description": "Retrieve a single conversation and all its messages. Only participants of the conversation can access it.",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" }, "description": "Conversation ID" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Conversation detail with messages",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "conversation": { "$ref": "#/components/schemas/Conversation" },
+                    "messages": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/Message" }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/api/conversations/{id}/read": {
+      "post": {
+        "tags": ["Conversations"],
+        "summary": "Mark conversation as read",
+        "description": "Mark all unread messages in a conversation as read for the authenticated user and reset the unread counter.",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" }, "description": "Conversation ID" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Messages marked as read",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Success" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/api/messages/send": {
+      "post": {
+        "tags": ["Messages"],
+        "summary": "Send a message",
+        "description": "Send a new message in an existing conversation. Either `content` or `images` (or both) must be provided. Supports reply threading via `reply_to_id`. The other participant is notified. Rate-limited.",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["conversation_id"],
+                "properties": {
+                  "conversation_id": { "type": "string", "format": "uuid" },
+                  "content": { "type": "string", "description": "Message text content" },
+                  "images": { "type": "array", "items": { "type": "string" }, "description": "Array of image URLs" },
+                  "reply_to_id": { "type": "string", "format": "uuid", "nullable": true, "description": "ID of the message being replied to" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Message sent",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Success" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/api/bookings": {
+      "get": {
+        "tags": ["Bookings"],
+        "summary": "List bookings",
+        "description": "Retrieve bookings for the authenticated user. Use `role=provider` to see bookings for your services, or `role=client` (default) for your own bookings. Optionally filter by status.",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "role", "in": "query", "schema": { "type": "string", "enum": ["client", "provider"], "default": "client" }, "description": "View bookings as client or provider" },
+          { "name": "status", "in": "query", "schema": { "type": "string", "enum": ["pending", "confirmed", "cancelled", "completed"] }, "description": "Filter by booking status" }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of bookings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "bookings": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/Booking" }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      },
+      "post": {
+        "tags": ["Bookings"],
+        "summary": "Create a booking",
+        "description": "Book a service with a provider. The provider must accept online bookings. The booking date must be in the future and the provider must be available on that date.",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["provider_id", "booking_date"],
+                "properties": {
+                  "provider_id": { "type": "string", "format": "uuid" },
+                  "booking_date": { "type": "string", "format": "date", "description": "Booking date (YYYY-MM-DD)" },
+                  "time_slot": { "type": "string", "nullable": true, "example": "10:00-12:00" },
+                  "service_description": { "type": "string", "nullable": true },
+                  "notes": { "type": "string", "nullable": true }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Booking created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "booking": { "$ref": "#/components/schemas/Booking" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/api/bookings/{id}": {
+      "get": {
+        "tags": ["Bookings"],
+        "summary": "Get booking details",
+        "description": "Retrieve a single booking by ID. Only the client or the provider can view the booking.",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" }, "description": "Booking ID" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Booking details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "booking": { "$ref": "#/components/schemas/Booking" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      },
+      "patch": {
+        "tags": ["Bookings"],
+        "summary": "Update booking status",
+        "description": "Change a booking's status. Supported actions:\n- **confirm**: Only provider can confirm a pending booking.\n- **cancel**: Either party can cancel (unless already cancelled/completed).\n- **complete**: Only provider can complete a confirmed booking.\n\nThe other party is notified of any status change.",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" }, "description": "Booking ID" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["action"],
+                "properties": {
+                  "action": { "type": "string", "enum": ["confirm", "cancel", "complete"], "description": "Action to perform on the booking" },
+                  "cancellation_reason": { "type": "string", "nullable": true, "description": "Reason for cancellation (only for cancel action)" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Booking status updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "status": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/api/favorites": {
+      "get": {
+        "tags": ["Favorites"],
+        "summary": "Get favorite providers",
+        "description": "Retrieve the authenticated user's list of favorite providers with full provider details, user info, and category info.",
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "List of favorites",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "favorites": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/Favorite" }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      },
+      "post": {
+        "tags": ["Favorites"],
+        "summary": "Add to favorites",
+        "description": "Add a provider to the authenticated user's favorites. Uses upsert to prevent duplicates.",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["provider_id"],
+                "properties": {
+                  "provider_id": { "type": "string", "format": "uuid" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Added to favorites",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Success" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      },
+      "delete": {
+        "tags": ["Favorites"],
+        "summary": "Remove from favorites",
+        "description": "Remove a provider from the authenticated user's favorites.",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "provider_id", "in": "query", "required": true, "schema": { "type": "string", "format": "uuid" }, "description": "Provider ID to remove" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Removed from favorites",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Success" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/api/notifications": {
+      "get": {
+        "tags": ["Notifications"],
+        "summary": "Get notifications",
+        "description": "Retrieve notifications for the authenticated user, sorted newest first. Also returns the total unread count.",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "unread", "in": "query", "schema": { "type": "string", "enum": ["true"] }, "description": "Set to 'true' to fetch only unread notifications" },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 20 }, "description": "Maximum number of notifications to return" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Notifications with unread count",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "notifications": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/Notification" }
+                    },
+                    "unread_count": { "type": "integer" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      },
+      "post": {
+        "tags": ["Notifications"],
+        "summary": "Mark notifications as read",
+        "description": "Mark specific notifications or all notifications as read for the authenticated user.",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "notification_ids": {
+                    "type": "array",
+                    "items": { "type": "string", "format": "uuid" },
+                    "description": "Specific notification IDs to mark as read"
+                  },
+                  "mark_all": {
+                    "type": "boolean",
+                    "description": "Set to true to mark all notifications as read"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Notifications marked as read",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Success" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/api/reports": {
+      "get": {
+        "tags": ["Reports"],
+        "summary": "Get user's reports",
+        "description": "Retrieve reports submitted by the authenticated user, including linked review details.",
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "List of reports",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "reports": {
+                      "type": "array",
+                      "items": {
+                        "allOf": [
+                          { "$ref": "#/components/schemas/Report" },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "review": {
+                                "type": "object",
+                                "properties": {
+                                  "id": { "type": "string", "format": "uuid" },
+                                  "rating": { "type": "integer" },
+                                  "comment": { "type": "string", "nullable": true }
+                                }
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      },
+      "post": {
+        "tags": ["Reports"],
+        "summary": "Report a review",
+        "description": "Submit a report against a review. Valid reasons: spam, inappropriate, fake, harassment, personal_info, other. Self-reports and duplicate reports are rejected. Rate-limited.",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["review_id", "reason"],
+                "properties": {
+                  "review_id": { "type": "string", "format": "uuid" },
+                  "reason": {
+                    "type": "string",
+                    "enum": ["spam", "inappropriate", "fake", "harassment", "personal_info", "other"]
+                  },
+                  "description": { "type": "string", "nullable": true, "description": "Additional context for the report" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Report submitted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": { "type": "string", "example": "Report submitted successfully" },
+                    "report": { "$ref": "#/components/schemas/Report" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": {
+            "description": "Already reported",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" },
+                "example": { "error": "You have already reported this review" }
+              }
+            }
+          },
+          "429": { "$ref": "#/components/responses/TooManyRequests" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/api/newsletter/subscribe": {
+      "post": {
+        "tags": ["Newsletter"],
+        "summary": "Subscribe to newsletter",
+        "description": "Subscribe an email address to the newsletter. No authentication required. Duplicate subscriptions return success without creating a new entry. Rate-limited.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["email"],
+                "properties": {
+                  "email": { "type": "string", "format": "email" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Subscribed successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "already": { "type": "boolean", "description": "True if email was already subscribed" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/api/users/me": {
+      "get": {
+        "tags": ["Users"],
+        "summary": "Get current user profile",
+        "description": "Retrieve the full profile of the authenticated user.",
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "User profile",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "user": { "$ref": "#/components/schemas/User" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      },
+      "put": {
+        "tags": ["Users"],
+        "summary": "Update user profile",
+        "description": "Update fields on the authenticated user's profile. Only provided fields are updated; omitted fields remain unchanged.",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "full_name": { "type": "string", "nullable": true },
+                  "phone": { "type": "string", "nullable": true },
+                  "city": { "type": "string", "nullable": true },
+                  "avatar_url": { "type": "string", "nullable": true },
+                  "language": { "type": "string", "description": "Preferred language (uk, de, ru, en)" },
+                  "notifications_email": { "type": "boolean" },
+                  "notifications_push": { "type": "boolean" },
+                  "notifications_telegram": { "type": "boolean" },
+                  "telegram_username": { "type": "string", "nullable": true }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated user profile",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "user": { "$ref": "#/components/schemas/User" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/api/users/heartbeat": {
+      "post": {
+        "tags": ["Users"],
+        "summary": "Send heartbeat",
+        "description": "Update the user's `last_seen` timestamp to indicate they are currently online. Called periodically by the client application.",
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Heartbeat recorded",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Success" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/api/admin/verification": {
+      "post": {
+        "tags": ["Admin"],
+        "summary": "Verify a provider",
+        "description": "Admin action to approve or reject a provider's verification request. Updates the provider's verification status and notifies them.",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["providerId", "status"],
+                "properties": {
+                  "providerId": { "type": "string", "format": "uuid" },
+                  "status": { "type": "string", "enum": ["approved", "rejected"] },
+                  "reason": { "type": "string", "nullable": true, "description": "Rejection reason (required when status is 'rejected')" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Verification status updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "status": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/api/admin/pages": {
+      "get": {
+        "tags": ["Admin"],
+        "summary": "List all pages",
+        "description": "Admin action to retrieve all CMS pages sorted by slug.",
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "List of pages",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "pages": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/Page" }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      },
+      "put": {
+        "tags": ["Admin"],
+        "summary": "Update a page",
+        "description": "Admin action to update a CMS page's content in all supported languages.",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["id"],
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "title_uk": { "type": "string" },
+                  "title_de": { "type": "string" },
+                  "title_ru": { "type": "string" },
+                  "title_en": { "type": "string" },
+                  "content_uk": { "type": "string" },
+                  "content_de": { "type": "string" },
+                  "content_ru": { "type": "string" },
+                  "content_en": { "type": "string" },
+                  "is_published": { "type": "boolean" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Page updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "page": { "$ref": "#/components/schemas/Page" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/api/admin/emails": {
+      "get": {
+        "tags": ["Admin"],
+        "summary": "Get email templates and log",
+        "description": "Admin action to retrieve all email templates and the 50 most recent email log entries.",
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Templates and email log",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "templates": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/EmailTemplate" }
+                    },
+                    "log": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/EmailLog" }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      },
+      "put": {
+        "tags": ["Admin"],
+        "summary": "Update email template",
+        "description": "Admin action to update an email template's subjects, bodies, and variables.",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["id"],
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "subject_uk": { "type": "string" },
+                  "subject_de": { "type": "string" },
+                  "body_uk": { "type": "string" },
+                  "body_de": { "type": "string" },
+                  "variables": { "type": "array", "items": { "type": "string" } }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Template updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "template": { "$ref": "#/components/schemas/EmailTemplate" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      },
+      "post": {
+        "tags": ["Admin"],
+        "summary": "Send bulk emails",
+        "description": "Admin action to send bulk emails using a template. Supports audiences: 'all' (all users), 'providers' (active providers only), or 'custom' (specific email addresses). Template variables are rendered using `{{variable}}` syntax.",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["templateId", "audience"],
+                "properties": {
+                  "templateId": { "type": "string", "format": "uuid" },
+                  "audience": { "type": "string", "enum": ["all", "providers", "custom"] },
+                  "customEmails": {
+                    "type": "array",
+                    "items": { "type": "string", "format": "email" },
+                    "description": "Required when audience is 'custom'"
+                  },
+                  "variables": {
+                    "type": "object",
+                    "additionalProperties": { "type": "string" },
+                    "description": "Key-value pairs for template variable replacement"
+                  },
+                  "language": { "type": "string", "enum": ["uk", "de"], "default": "uk" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Emails sent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "sentCount": { "type": "integer" },
+                    "errorCount": { "type": "integer" },
+                    "totalRecipients": { "type": "integer" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    }
+  }
+}
